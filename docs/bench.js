@@ -3954,7 +3954,7 @@ function weierstrass(curveDef) {
   }
   const defaultSigOpts = { lowS: CURVE.lowS, prehash: false };
   const defaultVerOpts = { lowS: CURVE.lowS, prehash: false };
-  function sign2(msgHash, privKey, opts = defaultSigOpts) {
+  function sign(msgHash, privKey, opts = defaultSigOpts) {
     const { seed, k2sig } = prepSig(msgHash, privKey, opts);
     const C = CURVE;
     const drbg = createHmacDrbg(C.hash.outputLen, C.nByteLength, C.hmac);
@@ -4010,7 +4010,7 @@ function weierstrass(curveDef) {
     CURVE,
     getPublicKey,
     getSharedSecret,
-    sign: sign2,
+    sign,
     verify,
     ProjectivePoint: Point2,
     Signature: Signature2,
@@ -9935,9 +9935,6 @@ function numOfPeaks(width) {
   }
   return BigInt(n2);
 }
-function hashLeaf(index, dataHash) {
-  return K(pack2(["uint256", "bytes32"], [B(index), dataHash]));
-}
 function hashBranch(index, left, right) {
   return K(pack2(["uint256", "bytes32", "bytes32"], [B(index), left, right]));
 }
@@ -9947,41 +9944,6 @@ function peakBagging(width, peaks) {
     ["uint256", "bytes32"],
     [size, K(pack2(["uint256", ...peaks.map(() => "bytes32")], [size, ...peaks]))]
   ));
-}
-function buildChunk(leafData, shift = 0n) {
-  const hashes = /* @__PURE__ */ new Map();
-  let width = 0;
-  const peakByBit = /* @__PURE__ */ new Map();
-  for (const dh of leafData) {
-    width += 1;
-    const newWidth = width;
-    let cursorIndex = getLeafIndex(newWidth);
-    let cursorNode = hashLeaf(cursorIndex + shift, dh);
-    hashes.set(cursorIndex, cursorNode);
-    let carried = false;
-    for (let height = 1; height <= 255 && !carried; height++) {
-      const bitIndex = 255 - height;
-      const peakRef = 1n << BigInt(height - 1);
-      const prevPeakExist = (BigInt(width - 1) & peakRef) !== 0n;
-      const nextPeakExist = (BigInt(newWidth) & peakRef) !== 0n;
-      cursorIndex += 1n;
-      if (prevPeakExist) {
-        cursorNode = hashBranch(cursorIndex + shift, peakByBit.get(bitIndex), cursorNode);
-        hashes.set(cursorIndex, cursorNode);
-      }
-      if (nextPeakExist) {
-        peakByBit.set(bitIndex, cursorNode);
-        carried = true;
-      } else peakByBit.delete(bitIndex);
-    }
-    if (!carried) throw new Error("unfolded leaf");
-  }
-  const peaks = [];
-  for (let height = 255; height >= 1; height--) {
-    const bitIndex = 255 - height;
-    if (peakByBit.has(bitIndex)) peaks.push(peakByBit.get(bitIndex));
-  }
-  return { hashes, width: BigInt(width), peaks, root: peakBagging(width, peaks) };
 }
 function mergeState(width, peaks, summitHash, chunkLeaves, baseShift = 0n) {
   const peakMap = new Array(255).fill(null);
@@ -10032,7 +9994,7 @@ var WIDTHS = [
 ];
 var PART = 2048;
 var SUB = 1024;
-var CAP = Math.min(8, navigator.hardwareConcurrency || 4);
+var CAP = Math.max(1, navigator.hardwareConcurrency || 4);
 var WIDTH = WIDTHS[2].width;
 var $ = (id2) => document.getElementById(id2);
 var log = (m) => {
@@ -10049,7 +10011,6 @@ var progress = (done, total) => {
   bar.style.width = pct.toFixed(1) + "%";
   $("pct").textContent = pct.toFixed(0) + "%";
 };
-var recipe = (addr) => keccak256(AbiCoder.defaultAbiCoder().encode(["address"], [addr]));
 function stemXpub() {
   return HDNodeWallet.fromPhrase(MNEMONIC, void 0, LANE).neuter().extendedKey;
 }
@@ -10116,42 +10077,55 @@ async function genesis() {
   log(`GENESIS  ${(ms / 1e3).toFixed(1)} s   root ${root.slice(0, 18)}\u2026  peaks ${peaks.length}`);
   return { xpub, root, peaks, w, ms, subSummits: results.map((r, i) => ({ off: i * PART, part: PART, hash: r.summitHash })) };
 }
-async function sign(g) {
-  const ordinal = 1;
-  const t0 = performance.now();
-  log("sign: ordinal " + ordinal);
-  progress(0, 1);
-  const parent = HDNodeWallet.fromExtendedKey(g.xpub).deriveChild(0);
-  const tP0 = performance.now();
-  const leaves = new Array(PART);
-  for (let i = 0; i < PART; i++) leaves[i] = recipe(parent.deriveChild(i).address);
-  const c = buildChunk(leaves, getSize(0n));
-  const sibs = [];
-  let cursor = getLeafIndex(BigInt(ordinal));
-  const top = BigInt(2 * PART - 1);
-  while (cursor !== top) {
-    const h = heightAt(cursor);
-    const p = heightAt(cursor + 1n) === h + 1 ? cursor + 1n : cursor + (1n << BigInt(h));
-    const [l, r] = getChildren(p);
-    sibs.push(c.hashes.get(l === cursor ? r : l));
-    cursor = p;
+async function signBench(g) {
+  const ORDINALS = [1, 2, 17, 1e3, g.w - 1];
+  const results = [];
+  log(`SIGN  ${ORDINALS.length} windows (SMP: one worker per proof, pool ${CAP})`);
+  for (const ordinal of ORDINALS) {
+    const t0 = performance.now();
+    progress(0, 1);
+    const partIdx = Math.floor((ordinal - 1) / PART);
+    const startIdx = partIdx * PART;
+    const tP0 = performance.now();
+    const sub = await foldPart({ id: 0, xpub: g.xpub, startIdx, endIdx: startIdx + PART, subSize: SUB, wantPath: 1 });
+    if (!sub.ok) throw new Error("proof worker: " + sub.error);
+    const local = ordinal - startIdx;
+    const sibs = [];
+    let cursor = getLeafIndex(BigInt(local));
+    const top = BigInt(2 * PART - 1);
+    while (cursor !== top) {
+      const h = heightAt(cursor);
+      const p = heightAt(cursor + 1n) === h + 1 ? cursor + 1n : cursor + (1n << BigInt(h));
+      const [l, r] = getChildren(p);
+      sibs.push(HashAt(sub, l === cursor ? r : l));
+      cursor = p;
+    }
+    const tP1 = performance.now();
+    const summitOk = sub.summitHash === g.subSummits[partIdx].hash;
+    const heightArg = 1e6;
+    const message = keccak256("0x68656c6c6f");
+    const digest = keccak256(AbiCoder.defaultAbiCoder().encode(
+      ["string", "uint64", "bytes32"],
+      ["SerialSigner", heightArg, message]
+    ));
+    const tS0 = performance.now();
+    const seed = HDNodeWallet.fromPhrase(MNEMONIC, void 0, LANE).deriveChild(0).deriveChild(partIdx * PART + local - 1);
+    const sk = new SigningKey(seed.privateKey);
+    const sig = sk.sign(digest);
+    const tS1 = performance.now();
+    progress(1, 1);
+    const total = tS1 - t0;
+    results.push({ ordinal, proof: tP1 - tP0, ecdsa: tS1 - tS0, total });
+    log(`  window ${ordinal}: proof ${(tP1 - tP0).toFixed(0)} ms  (${sibs.length} siblings, summit ${summitOk ? "ok" : "MISMATCH"})  ECDSA ${(tS1 - tS0).toFixed(1)} ms  total ${total.toFixed(0)} ms`);
   }
-  const tP1 = performance.now();
-  log(`sign: proof ${(tP1 - tP0).toFixed(0)} ms  (${sibs.length} siblings)  part summit matches genesis: ${c.peaks[0] === g.subSummits[0].hash}`);
-  const heightArg = 1e6;
-  const message = keccak256("0x68656c6c6f");
-  const digest = keccak256(AbiCoder.defaultAbiCoder().encode(
-    ["string", "uint64", "bytes32"],
-    ["SerialSigner", heightArg, message]
-  ));
-  const tS0 = performance.now();
-  const seedNode = HDNodeWallet.fromPhrase(MNEMONIC, void 0, LANE).deriveChild(0).deriveChild(0);
-  const sk = new SigningKey(seedNode.privateKey);
-  const sig = sk.sign(digest);
-  const tS1 = performance.now();
-  progress(1, 1);
-  log(`sign: ECDSA ${(tS1 - tS0).toFixed(1)} ms`);
-  log(`SIGN  ${(tS1 - t0).toFixed(0)} ms total   sig ${sig.serialized.slice(0, 30)}\u2026`);
+  const avg = results.reduce((a, r) => a + r.total, 0) / results.length;
+  log(`SIGN  avg ${avg.toFixed(0)} ms  (min ${Math.min(...results.map((r) => r.total)).toFixed(0)}, max ${Math.max(...results.map((r) => r.total)).toFixed(0)})`);
+}
+function HashAt(sub, pos) {
+  if (!sub.hashes) throw new Error("worker returned no hashes (proof mode)");
+  const v = sub.hashes[pos.toString()];
+  if (!v) throw new Error("no hash at " + pos);
+  return v;
 }
 var sel = $("width");
 for (const w of WIDTHS) {
@@ -10174,7 +10148,7 @@ $("run").addEventListener("click", async () => {
   progress(0, 1);
   try {
     const g = await genesis();
-    await sign(g);
+    await signBench(g);
   } catch (e) {
     log("ERROR: " + (e?.message || e));
   }

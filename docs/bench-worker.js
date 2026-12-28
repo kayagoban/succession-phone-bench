@@ -9913,6 +9913,17 @@ function numOfPeaks(width) {
   }
   return BigInt(n2);
 }
+function getPeakIndexes(width) {
+  const out = [];
+  let size = 0n;
+  for (let i = 255; i > 0; i--) {
+    if ((B(width) & 1n << BigInt(i - 1)) !== 0n) {
+      size += (1n << BigInt(i)) - 1n;
+      out.push(size);
+    }
+  }
+  return out;
+}
 function hashLeaf(index, dataHash) {
   return K(pack2(["uint256", "bytes32"], [B(index), dataHash]));
 }
@@ -10011,15 +10022,15 @@ function decompose(width) {
 // src/bench-worker.js
 var recipe = (addr) => keccak256(AbiCoder.defaultAbiCoder().encode(["address"], [addr]));
 self.onmessage = (ev) => {
-  const { id: id2, xpub, startIdx, endIdx, subSize } = ev.data || {};
+  const { id: id2, xpub, startIdx, endIdx, subSize, wantPath } = ev.data || {};
   try {
-    const answer = foldRange({ xpub, startIdx, endIdx, subSize });
+    const answer = foldRange({ xpub, startIdx, endIdx, subSize, wantPath });
     self.postMessage({ id: id2, ok: true, ...answer });
   } catch (e) {
     self.postMessage({ id: id2, ok: false, error: e?.message || String(e) });
   }
 };
-function foldRange({ xpub, startIdx, endIdx, subSize }) {
+function foldRange({ xpub, startIdx, endIdx, subSize, wantPath }) {
   const count = Number(endIdx) - Number(startIdx);
   if (!Number.isFinite(count) || count <= 0) throw new Error("empty range");
   if ((subSize & subSize - 1) !== 0 || subSize < 1) throw new Error("subSize must be a power of two");
@@ -10031,6 +10042,8 @@ function foldRange({ xpub, startIdx, endIdx, subSize }) {
     else for (let p = 0; p < part; p += subSize) pieces.push(subSize);
   }
   let w = 0, peaks = [], localOff = 0;
+  const allHashes = wantPath ? /* @__PURE__ */ new Map() : null;
+  let partLeafOff = 0;
   for (const piece of pieces) {
     const globalStart = Number(startIdx) + localOff;
     const leaves = new Array(piece);
@@ -10039,6 +10052,11 @@ function foldRange({ xpub, startIdx, endIdx, subSize }) {
     }
     const shift = getSize(BigInt(globalStart));
     const c = buildChunk(leaves, shift);
+    if (wantPath) {
+      const baseShift = getSize(BigInt(partLeafOff));
+      for (const [k, v] of c.hashes) allHashes.set(k + baseShift, v);
+    }
+    partLeafOff += piece;
     if (w === 0) {
       w = piece;
       peaks = c.peaks;
@@ -10046,11 +10064,21 @@ function foldRange({ xpub, startIdx, endIdx, subSize }) {
       const m = mergeState(w, peaks, c.peaks[0], piece, getSize(BigInt(Number(startIdx))));
       w = Number(m.newWidth);
       peaks = m.newPeaks;
+      if (wantPath) {
+        const idx = getPeakIndexes(w);
+        for (let i = 0; i < idx.length; i++) allHashes.set(idx[i], peaks[i]);
+      }
     }
     localOff += piece;
   }
   const summitHash = peaks[0];
-  return { summitHash, width: w };
+  const out = { summitHash, width: w };
+  if (wantPath) {
+    const h = {};
+    for (const [k, v] of allHashes) h[k.toString()] = v;
+    out.hashes = h;
+  }
+  return out;
 }
 /*! Bundled license information:
 
