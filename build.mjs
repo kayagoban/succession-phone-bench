@@ -5,7 +5,7 @@ import { mkdirSync, cpSync, writeFileSync } from "fs";
 mkdirSync("docs", { recursive: true });
 
 await esbuild.build({
-  entryPoints: { "bench": "src/bench.js", "bench-worker": "src/bench-worker.js" },
+  entryPoints: { "bench": "src/bench.js", "bench-worker": "src/bench-worker.js", "build": "src/build.js" },
   outdir: "docs",
   bundle: true,
   format: "esm",
@@ -16,4 +16,5 @@ await esbuild.build({
 });
 
 cpSync("src/index.html", "docs/index.html");
+cpSync("src/build.html", "docs/build.html");
 console.log("built -> docs/ (index.html, bench.js, bench-worker.js)");

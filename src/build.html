@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Succession — build a schedule on this PC</title>
+<style>
+ body { background:#0d0b14; color:#e8e5f0; font-family:system-ui,sans-serif; margin:0; padding:16px; }
+ h1 { font-size:18px; color:#b7a4ff; margin:0 0 4px; }
+ p { font-size:13px; color:#9a95ab; margin:0 0 12px; max-width:640px; }
+ label { display:block; font-size:13px; color:#c9c3dc; margin:14px 0 6px; }
+ input, select { background:#1c1830; color:#e8e5f0; border:1px solid #3a3358; border-radius:8px;
+          padding:10px 12px; font-size:14px; width:100%; max-width:640px; box-sizing:border-box; }
+ button { background:#6d4aff; color:#fff; border:0; padding:12px 20px; font-size:15px; border-radius:8px; margin-top:12px; }
+ button:disabled { background:#444; }
+ #barwrap { background:#1c1830; border-radius:6px; height:14px; margin:12px 0 4px; max-width:640px; overflow:hidden; }
+ #bar { background:#6d4aff; height:100%; width:0%; transition:width .15s; }
+ #pct { font-family:monospace; font-size:12px; color:#b7a4ff; }
+ #status { font-family:monospace; font-size:12px; color:#8f8aa0; margin:6px 0; min-height:1em; }
+ #log { background:#000; border-radius:8px; padding:12px; font-family:monospace; font-size:11px;
+        line-height:1.5; white-space:pre-wrap; word-break:break-all; color:#9f9; max-height:30vh; overflow:auto; max-width:640px; }
+ #record { background:#000; border-radius:8px; padding:12px; font-family:monospace; font-size:11px;
+        white-space:pre-wrap; word-break:break-all; color:#b7a4ff; max-height:40vh; overflow:auto; display:none; max-width:640px; }
+ .warn { color:#ffb86c; font-size:12px; }
+</style></head>
+<body>
+<h1>Succession — build a schedule on this PC</h1>
+<p>Folds the message-lane schedule from a <b>stem xpub</b> and returns the lean record
+(root, peaks, sub-summits) as JSON. The seed never enters this page — only the public
+message-lane xpub. The record is a computation: the wallet verifies it against the live
+<code>serialRoot()</code> before signing.</p>
+
+<label for="xpub">Stem xpub (message lane, m/44'/60'/23571113'/0)</label>
+<input id="xpub" placeholder="xpub…" spellcheck="false">
+<button id="fill">Use a test xpub</button>
+
+<label for="width">Schedule width</label>
+<select id="width"></select>
+
+<button id="run">Build</button>
+
+<div id="barwrap"><div id="bar"></div></div>
+<div id="pct">0%</div>
+<div id="status"></div>
+<pre id="log"></pre>
+<pre id="record"></pre>
+<p class="warn">Serve this page from your own copy (file:// or your own repo). A hosted copy
+receives whatever is pasted into the field; the stem xpub is public derivation material but
+still yours.</p>
+<script type="module" src="./build.js"></script>
+</body></html>
