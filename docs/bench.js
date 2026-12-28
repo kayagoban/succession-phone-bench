@@ -2552,10 +2552,10 @@ var _scryptSync = function(passwd, salt, N2, r, p, dkLen) {
 };
 var __scryptAsync = _scryptAsync;
 var __scryptSync = _scryptSync;
-async function scrypt2(_passwd, _salt, N2, r, p, dkLen, progress) {
+async function scrypt2(_passwd, _salt, N2, r, p, dkLen, progress2) {
   const passwd = getBytes(_passwd, "passwd");
   const salt = getBytes(_salt, "salt");
-  return hexlify(await __scryptAsync(passwd, salt, N2, r, p, dkLen, progress));
+  return hexlify(await __scryptAsync(passwd, salt, N2, r, p, dkLen, progress2));
 }
 scrypt2._ = _scryptAsync;
 scrypt2.lock = function() {
@@ -10020,10 +10020,20 @@ function mergeState(width, peaks, summitHash, chunkLeaves, baseShift = 0n) {
 // src/bench.js
 var MNEMONIC = "baby mass dust captain baby mass dust captain baby mass dust casino";
 var LANE = "m/44'/60'/23571113'/0";
-var WIDTH = 2 ** 21;
+var WIDTHS = [
+  { id: "6mo", label: "0.5 yr", width: 2 ** 19 },
+  // 524,288   -> 0.8 yr
+  { id: "1y", label: "1 yr", width: 2 ** 20 },
+  // 1,048,576 -> 1.6 yr
+  { id: "2y", label: "2 yr", width: 2 ** 21 },
+  // 2,097,152 -> 3.2 yr  (the plan's "four-year width")
+  { id: "4y", label: "4 yr", width: 2 ** 22 }
+  // 4,194,304 -> 6.4 yr
+];
 var PART = 2048;
 var SUB = 1024;
 var CAP = Math.min(8, navigator.hardwareConcurrency || 4);
+var WIDTH = WIDTHS[2].width;
 var $ = (id2) => document.getElementById(id2);
 var log = (m) => {
   const el = $("log");
@@ -10032,6 +10042,12 @@ var log = (m) => {
 };
 var status = (s) => {
   $("status").textContent = s;
+};
+var progress = (done, total) => {
+  const bar = $("bar");
+  const pct = total > 0 ? Math.min(100, 100 * done / total) : 0;
+  bar.style.width = pct.toFixed(1) + "%";
+  $("pct").textContent = pct.toFixed(0) + "%";
 };
 var recipe = (addr) => keccak256(AbiCoder.defaultAbiCoder().encode(["address"], [addr]));
 function stemXpub() {
@@ -10076,12 +10092,12 @@ async function genesis() {
   for (let off = 0; off < WIDTH; off += PART)
     jobs.push({ id: jobs.length, xpub, startIdx: off, endIdx: off + PART, subSize: SUB });
   let done = 0;
+  progress(0, jobs.length);
   const results = await pool(jobs, CAP, () => {
     done++;
-    if (done % 64 === 0 || done === jobs.length) {
-      const s = (performance.now() - t0) / 1e3;
-      status(`genesis: ${done}/${jobs.length} parts, ${s.toFixed(1)} s, ${(done * PART / s).toFixed(0)} leaves/s`);
-    }
+    progress(done, jobs.length);
+    const s = (performance.now() - t0) / 1e3;
+    status(`genesis: ${done}/${jobs.length} parts, ${s.toFixed(1)} s, ${(done * PART / s).toFixed(0)} leaves/s`);
   });
   let w = 0, peaks = [];
   for (let k = 0; k < jobs.length; k++) {
@@ -10104,6 +10120,7 @@ async function sign(g) {
   const ordinal = 1;
   const t0 = performance.now();
   log("sign: ordinal " + ordinal);
+  progress(0, 1);
   const parent = HDNodeWallet.fromExtendedKey(g.xpub).deriveChild(0);
   const tP0 = performance.now();
   const leaves = new Array(PART);
@@ -10132,12 +10149,29 @@ async function sign(g) {
   const sk = new SigningKey(seedNode.privateKey);
   const sig = sk.sign(digest);
   const tS1 = performance.now();
+  progress(1, 1);
   log(`sign: ECDSA ${(tS1 - tS0).toFixed(1)} ms`);
   log(`SIGN  ${(tS1 - t0).toFixed(0)} ms total   sig ${sig.serialized.slice(0, 30)}\u2026`);
 }
+var sel = $("width");
+for (const w of WIDTHS) {
+  const opt = document.createElement("option");
+  opt.value = w.id;
+  const yrs = w.width * 48 / 31557600;
+  opt.textContent = `${w.label} target  \u2014  ${w.width.toLocaleString()} leaves (2^${Math.log2(w.width)}), ${yrs < 1 ? (yrs * 12).toFixed(0) + " mo" : yrs.toFixed(1) + " yr"} actual`;
+  sel.appendChild(opt);
+}
+sel.value = "2y";
+sel.addEventListener("change", () => {
+  WIDTH = WIDTHS.find((w) => w.id === sel.value).width;
+  $("widthdesc").textContent = `width ${WIDTH.toLocaleString()} = 2^${Math.log2(WIDTH)}; ${WIDTH / PART} parts \xD7 ${PART}; pool ${CAP} of ${navigator.hardwareConcurrency} workers`;
+});
+sel.dispatchEvent(new Event("change"));
 $("run").addEventListener("click", async () => {
+  WIDTH = WIDTHS.find((w) => w.id === sel.value).width;
   $("run").disabled = true;
   $("log").textContent = "";
+  progress(0, 1);
   try {
     const g = await genesis();
     await sign(g);

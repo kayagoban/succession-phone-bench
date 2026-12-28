@@ -13,14 +13,30 @@ import {
 
 const MNEMONIC = "baby mass dust captain baby mass dust captain baby mass dust casino";
 const LANE = "m/44'/60'/23571113'/0";
-const WIDTH = 2 ** 21;
+// The four presets. A window is 48 s of blocks (~657,000 a year), so the
+// horizon of a width is width*48s/31557600 — the labels are the real
+// horizon. The plan's name for 2^21 is "the four-year width"; the
+// arithmetic puts it at ~3.2 years. Power-of-two widths are one mountain.
+const WIDTHS = [
+  { id: "6mo", label: "0.5 yr", width: 2 ** 19 },   // 524,288   -> 0.8 yr
+  { id: "1y",  label: "1 yr",   width: 2 ** 20 },   // 1,048,576 -> 1.6 yr
+  { id: "2y",  label: "2 yr",   width: 2 ** 21 },   // 2,097,152 -> 3.2 yr  (the plan's "four-year width")
+  { id: "4y",  label: "4 yr",   width: 2 ** 22 },   // 4,194,304 -> 6.4 yr
+];
 const PART = 2048;      // leaves per worker part
 const SUB = 1024;       // sub-chunk inside a worker
 const CAP = Math.min(8, navigator.hardwareConcurrency || 4);
+let WIDTH = WIDTHS[2].width;   // default: the 4-year width (2^21)
 
 const $ = (id) => document.getElementById(id);
 const log = (m) => { const el = $("log"); el.textContent += m + "\n"; el.scrollTop = el.scrollHeight; };
 const status = (s) => { $("status").textContent = s; };
+const progress = (done, total) => {
+  const bar = $("bar");
+  const pct = total > 0 ? Math.min(100, (100 * done) / total) : 0;
+  bar.style.width = pct.toFixed(1) + "%";
+  $("pct").textContent = pct.toFixed(0) + "%";
+};
 
 const recipe = (addr) => keccak256(AbiCoder.defaultAbiCoder().encode(["address"], [addr]));
 
@@ -69,12 +85,12 @@ async function genesis() {
     jobs.push({ id: jobs.length, xpub, startIdx: off, endIdx: off + PART, subSize: SUB });
 
   let done = 0;
+  progress(0, jobs.length);
   const results = await pool(jobs, CAP, () => {
     done++;
-    if (done % 64 === 0 || done === jobs.length) {
-      const s = (performance.now() - t0) / 1000;
-      status(`genesis: ${done}/${jobs.length} parts, ${s.toFixed(1)} s, ${(done * PART / s).toFixed(0)} leaves/s`);
-    }
+    progress(done, jobs.length);
+    const s = (performance.now() - t0) / 1000;
+    status(`genesis: ${done}/${jobs.length} parts, ${s.toFixed(1)} s, ${(done * PART / s).toFixed(0)} leaves/s`);
   });
 
   let w = 0, peaks = [];
@@ -94,6 +110,7 @@ async function sign(g) {
   const ordinal = 1;                 // window 0 (1-based leaf ordinal)
   const t0 = performance.now();
   log("sign: ordinal " + ordinal);
+  progress(0, 1);
 
   // The proof: re-fold the leaf's PART (2048 leaves) from the xpub, climb
   // the leaf's sibling path inside it (local positions), and check the
@@ -131,13 +148,33 @@ async function sign(g) {
   const sk = new SigningKey(seedNode.privateKey);
   const sig = sk.sign(digest);
   const tS1 = performance.now();
+  progress(1, 1);
   log(`sign: ECDSA ${(tS1 - tS0).toFixed(1)} ms`);
   log(`SIGN  ${(tS1 - t0).toFixed(0)} ms total   sig ${sig.serialized.slice(0, 30)}…`);
 }
 
+// ---- selector ----
+const sel = $("width");
+for (const w of WIDTHS) {
+  const opt = document.createElement("option");
+  opt.value = w.id;
+  const yrs = (w.width * 48 / 31557600);
+  opt.textContent = `${w.label} target  —  ${w.width.toLocaleString()} leaves (2^${Math.log2(w.width)}), ${yrs < 1 ? (yrs*12).toFixed(0)+" mo" : yrs.toFixed(1)+" yr"} actual`;
+  sel.appendChild(opt);
+}
+sel.value = "2y";
+sel.addEventListener("change", () => {
+  WIDTH = WIDTHS.find((w) => w.id === sel.value).width;
+  $("widthdesc").textContent = `width ${WIDTH.toLocaleString()} = 2^${Math.log2(WIDTH)}; ${WIDTH / PART} parts × ${PART}; ` +
+    `pool ${CAP} of ${navigator.hardwareConcurrency} workers`;
+});
+sel.dispatchEvent(new Event("change"));
+
 $("run").addEventListener("click", async () => {
+  WIDTH = WIDTHS.find((w) => w.id === sel.value).width;
   $("run").disabled = true;
   $("log").textContent = "";
+  progress(0, 1);
   try {
     const g = await genesis();
     await sign(g);

@@ -7,15 +7,31 @@
  body { background:#0d0b14; color:#e8e5f0; font-family:system-ui,sans-serif; margin:0; padding:16px; }
  h1 { font-size:18px; color:#b7a4ff; margin:0 0 4px; }
  p { font-size:13px; color:#9a95ab; margin:0 0 12px; }
- button { background:#6d4aff; color:#fff; border:0; padding:14px 22px; font-size:16px; border-radius:8px; }
+ label { display:block; font-size:13px; color:#c9c3dc; margin:14px 0 6px; }
+ select { background:#1c1830; color:#e8e5f0; border:1px solid #3a3358; border-radius:8px;
+          padding:10px 12px; font-size:15px; width:100%; max-width:420px; }
+ #widthdesc { font-family:monospace; font-size:11px; color:#8f8aa0; margin:6px 0 0; }
+ button { background:#6d4aff; color:#fff; border:0; padding:14px 22px; font-size:16px; border-radius:8px; margin-top:16px; }
  button:disabled { background:#444; }
- #status { font-family:monospace; font-size:12px; color:#8f8aa0; margin:12px 0; min-height:1em; }
- #log { background:#000; border-radius:8px; padding:12px; font-family:monospace; font-size:11px; line-height:1.5; white-space:pre-wrap; word-break:break-all; color:#9f9; max-height:60vh; overflow:auto; }
+ #barwrap { background:#1c1830; border-radius:6px; height:14px; margin:12px 0 4px; overflow:hidden; }
+ #bar { background:#6d4aff; height:100%; width:0%; transition:width .15s; }
+ #pct { font-family:monospace; font-size:12px; color:#b7a4ff; }
+ #status { font-family:monospace; font-size:12px; color:#8f8aa0; margin:6px 0; min-height:1em; }
+ #log { background:#000; border-radius:8px; padding:12px; font-family:monospace; font-size:11px;
+        line-height:1.5; white-space:pre-wrap; word-break:break-all; color:#9f9; max-height:60vh; overflow:auto; }
 </style></head>
 <body>
 <h1>Succession — phone bench</h1>
-<p>Genesis (2<sup>21</sup> leaves, four-year width) and serial signing, on this device. No network: the stem xpub is derived locally from a test mnemonic.</p>
+<p>Genesis and serial signing, on this device. No network: the stem xpub is derived locally from a test mnemonic.</p>
+
+<label for="width">Schedule width</label>
+<select id="width"></select>
+<div id="widthdesc"></div>
+
 <button id="run">Run benchmark</button>
+
+<div id="barwrap"><div id="bar"></div></div>
+<div id="pct">0%</div>
 <div id="status"></div>
 <pre id="log"></pre>
 <script type="module" src="./bench.js"></script>
