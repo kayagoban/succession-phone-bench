@@ -9983,6 +9983,8 @@ function mergeState(width, peaks, summitHash, chunkLeaves, baseShift = 0n) {
 var MNEMONIC = "baby mass dust captain baby mass dust captain baby mass dust casino";
 var LANE = "m/44'/60'/23571113'/0";
 var WIDTHS = [
+  { id: "1mo", label: "1 month", width: 2 ** 16 },
+  // 65,536   -> 1.2 mo
   { id: "6mo", label: "0.5 yr", width: 2 ** 19 },
   // 524,288   -> 0.8 yr
   { id: "1y", label: "1 yr", width: 2 ** 20 },

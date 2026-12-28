@@ -18,6 +18,7 @@ const LANE = "m/44'/60'/23571113'/0";
 // horizon. The plan's name for 2^21 is "the four-year width"; the
 // arithmetic puts it at ~3.2 years. Power-of-two widths are one mountain.
 const WIDTHS = [
+  { id: "1mo", label: "1 month", width: 2 ** 16 },   // 65,536   -> 1.2 mo
   { id: "6mo", label: "0.5 yr", width: 2 ** 19 },   // 524,288   -> 0.8 yr
   { id: "1y",  label: "1 yr",   width: 2 ** 20 },   // 1,048,576 -> 1.6 yr
   { id: "2y",  label: "2 yr",   width: 2 ** 21 },   // 2,097,152 -> 3.2 yr  (the plan's "four-year width")
