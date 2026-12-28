@@ -1609,13 +1609,13 @@ var SHA256 = class extends SHA2 {
     this.H = IV[7] | 0;
   }
   get() {
-    const { A, B: B2, C, D, E, F, G, H } = this;
-    return [A, B2, C, D, E, F, G, H];
+    const { A, B: B3, C, D, E, F, G, H } = this;
+    return [A, B3, C, D, E, F, G, H];
   }
   // prettier-ignore
-  set(A, B2, C, D, E, F, G, H) {
+  set(A, B3, C, D, E, F, G, H) {
     this.A = A | 0;
-    this.B = B2 | 0;
+    this.B = B3 | 0;
     this.C = C | 0;
     this.D = D | 0;
     this.E = E | 0;
@@ -1633,30 +1633,30 @@ var SHA256 = class extends SHA2 {
       const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
       SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
     }
-    let { A, B: B2, C, D, E, F, G, H } = this;
+    let { A, B: B3, C, D, E, F, G, H } = this;
     for (let i = 0; i < 64; i++) {
       const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
       const T12 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
       const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
-      const T22 = sigma0 + Maj(A, B2, C) | 0;
+      const T22 = sigma0 + Maj(A, B3, C) | 0;
       H = G;
       G = F;
       F = E;
       E = D + T12 | 0;
       D = C;
-      C = B2;
-      B2 = A;
+      C = B3;
+      B3 = A;
       A = T12 + T22 | 0;
     }
     A = A + this.A | 0;
-    B2 = B2 + this.B | 0;
+    B3 = B3 + this.B | 0;
     C = C + this.C | 0;
     D = D + this.D | 0;
     E = E + this.E | 0;
     F = F + this.F | 0;
     G = G + this.G | 0;
     H = H + this.H | 0;
-    this.set(A, B2, C, D, E, F, G, H);
+    this.set(A, B3, C, D, E, F, G, H);
   }
   roundClean() {
     SHA256_W.fill(0);
@@ -2024,17 +2024,17 @@ var [SHA3_IOTA_H, SHA3_IOTA_L] = /* @__PURE__ */ split(_SHA3_IOTA, true);
 var rotlH = (h, l, s) => s > 32 ? rotlBH(h, l, s) : rotlSH(h, l, s);
 var rotlL = (h, l, s) => s > 32 ? rotlBL(h, l, s) : rotlSL(h, l, s);
 function keccakP(s, rounds = 24) {
-  const B2 = new Uint32Array(5 * 2);
+  const B3 = new Uint32Array(5 * 2);
   for (let round = 24 - rounds; round < 24; round++) {
     for (let x = 0; x < 10; x++)
-      B2[x] = s[x] ^ s[x + 10] ^ s[x + 20] ^ s[x + 30] ^ s[x + 40];
+      B3[x] = s[x] ^ s[x + 10] ^ s[x + 20] ^ s[x + 30] ^ s[x + 40];
     for (let x = 0; x < 10; x += 2) {
       const idx1 = (x + 8) % 10;
       const idx0 = (x + 2) % 10;
-      const B0 = B2[idx0];
-      const B1 = B2[idx0 + 1];
-      const Th = rotlH(B0, B1, 1) ^ B2[idx1];
-      const Tl = rotlL(B0, B1, 1) ^ B2[idx1 + 1];
+      const B0 = B3[idx0];
+      const B1 = B3[idx0 + 1];
+      const Th = rotlH(B0, B1, 1) ^ B3[idx1];
+      const Tl = rotlL(B0, B1, 1) ^ B3[idx1 + 1];
       for (let y = 0; y < 50; y += 10) {
         s[x + y] ^= Th;
         s[x + y + 1] ^= Tl;
@@ -2054,14 +2054,14 @@ function keccakP(s, rounds = 24) {
     }
     for (let y = 0; y < 50; y += 10) {
       for (let x = 0; x < 10; x++)
-        B2[x] = s[y + x];
+        B3[x] = s[y + x];
       for (let x = 0; x < 10; x++)
-        s[y + x] ^= ~B2[(x + 2) % 10] & B2[(x + 4) % 10];
+        s[y + x] ^= ~B3[(x + 2) % 10] & B3[(x + 4) % 10];
     }
     s[0] ^= SHA3_IOTA_H[round];
     s[1] ^= SHA3_IOTA_L[round];
   }
-  B2.fill(0);
+  B3.fill(0);
 }
 var Keccak = class _Keccak extends Hash {
   // NOTE: we accept arguments in bytes instead of bits here.
@@ -2470,8 +2470,8 @@ function scryptInit(password, salt, _opts) {
   if (memUsed > maxmem) {
     throw new Error(`Scrypt: parameters too large, ${memUsed} (128 * r * (N + p)) > ${maxmem} (maxmem)`);
   }
-  const B2 = pbkdf2(sha256, password, salt, { c: 1, dkLen: blockSize * p });
-  const B32 = u32(B2);
+  const B3 = pbkdf2(sha256, password, salt, { c: 1, dkLen: blockSize * p });
+  const B32 = u32(B3);
   const V = u32(new Uint8Array(blockSize * N2));
   const tmp = u32(new Uint8Array(blockSize));
   let blockMixCb = () => {
@@ -2486,17 +2486,17 @@ function scryptInit(password, salt, _opts) {
         onProgress(blockMixCnt / totalBlockMix);
     };
   }
-  return { N: N2, r, p, dkLen, blockSize32, V, B32, B: B2, tmp, blockMixCb, asyncTick };
+  return { N: N2, r, p, dkLen, blockSize32, V, B32, B: B3, tmp, blockMixCb, asyncTick };
 }
-function scryptOutput(password, dkLen, B2, V, tmp) {
-  const res = pbkdf2(sha256, password, B2, { c: 1, dkLen });
-  B2.fill(0);
+function scryptOutput(password, dkLen, B3, V, tmp) {
+  const res = pbkdf2(sha256, password, B3, { c: 1, dkLen });
+  B3.fill(0);
   V.fill(0);
   tmp.fill(0);
   return res;
 }
 function scrypt(password, salt, opts) {
-  const { N: N2, r, p, dkLen, blockSize32, V, B32, B: B2, tmp, blockMixCb } = scryptInit(password, salt, opts);
+  const { N: N2, r, p, dkLen, blockSize32, V, B32, B: B3, tmp, blockMixCb } = scryptInit(password, salt, opts);
   for (let pi = 0; pi < p; pi++) {
     const Pi2 = blockSize32 * pi;
     for (let i = 0; i < blockSize32; i++)
@@ -2515,10 +2515,10 @@ function scrypt(password, salt, opts) {
       blockMixCb();
     }
   }
-  return scryptOutput(password, dkLen, B2, V, tmp);
+  return scryptOutput(password, dkLen, B3, V, tmp);
 }
 async function scryptAsync(password, salt, opts) {
-  const { N: N2, r, p, dkLen, blockSize32, V, B32, B: B2, tmp, blockMixCb, asyncTick } = scryptInit(password, salt, opts);
+  const { N: N2, r, p, dkLen, blockSize32, V, B32, B: B3, tmp, blockMixCb, asyncTick } = scryptInit(password, salt, opts);
   for (let pi = 0; pi < p; pi++) {
     const Pi2 = blockSize32 * pi;
     for (let i = 0; i < blockSize32; i++)
@@ -2538,7 +2538,7 @@ async function scryptAsync(password, salt, opts) {
       blockMixCb();
     });
   }
-  return scryptOutput(password, dkLen, B2, V, tmp);
+  return scryptOutput(password, dkLen, B3, V, tmp);
 }
 
 // node_modules/ethers/lib.esm/crypto/scrypt.js
@@ -9935,6 +9935,20 @@ function numOfPeaks(width) {
   }
   return BigInt(n2);
 }
+function getPeakIndexes(width) {
+  const out = [];
+  let size = 0n;
+  for (let i = 255; i > 0; i--) {
+    if ((B(width) & 1n << BigInt(i - 1)) !== 0n) {
+      size += (1n << BigInt(i)) - 1n;
+      out.push(size);
+    }
+  }
+  return out;
+}
+function hashLeaf(index, dataHash) {
+  return K(pack2(["uint256", "bytes32"], [B(index), dataHash]));
+}
 function hashBranch(index, left, right) {
   return K(pack2(["uint256", "bytes32", "bytes32"], [B(index), left, right]));
 }
@@ -9944,6 +9958,21 @@ function peakBagging(width, peaks) {
     ["uint256", "bytes32"],
     [size, K(pack2(["uint256", ...peaks.map(() => "bytes32")], [size, ...peaks]))]
   ));
+}
+function climbUpFromLeaf(leafOrdinal, leafDataHash, siblings, expectedPeakHash) {
+  let cursorIndex = getLeafIndex(leafOrdinal);
+  let node = hashLeaf(cursorIndex, leafDataHash);
+  let height = 1;
+  for (let i = 0; i < siblings.length; i++) {
+    const maybeLeft = cursorIndex + (1n << BigInt(height));
+    const j = heightAt(maybeLeft) === height + 1 ? maybeLeft : cursorIndex + 1n;
+    const [left, right] = getChildren(j);
+    if (left === cursorIndex) node = hashBranch(j, node, siblings[i]);
+    else node = hashBranch(j, siblings[i], node);
+    cursorIndex = j;
+    height++;
+  }
+  return { node, cursorIndex };
 }
 function mergeState(width, peaks, summitHash, chunkLeaves, baseShift = 0n) {
   const peakMap = new Array(255).fill(null);
@@ -9977,6 +10006,171 @@ function mergeState(width, peaks, summitHash, chunkLeaves, baseShift = 0n) {
   for (let i = 0; i < 255; i++) if (peakMap[i] !== null) newPeaks.push(peakMap[i]);
   if (newPeaks.length !== Number(numOfPeaks(w))) throw new Error("fold emitted wrong peak count");
   return { newRoot: peakBagging(w, newPeaks), newWidth: w, newPeaks };
+}
+
+// node_modules/mmr-js/src/cache.js
+var B2 = (x) => BigInt(x);
+function partCount(width, partSize) {
+  if (!Number.isFinite(partSize) || partSize < 1 || (partSize & partSize - 1) !== 0)
+    throw new Error(`cache: partSize ${partSize} must be a power of two`);
+  if (width % partSize !== 0)
+    throw new Error(`cache: width ${width} is not a multiple of partSize ${partSize}`);
+  return width / partSize;
+}
+var partTop = (partSize) => B2(2 * partSize - 1);
+function partShift(partIndex, partSize) {
+  return getSize(B2(partIndex * partSize));
+}
+function buildPart({ partIndex, partSize, leafAt }) {
+  if (!Number.isInteger(partIndex) || partIndex < 0)
+    throw new Error(`cache: partIndex ${partIndex} must be a non-negative integer`);
+  const shift = partShift(partIndex, partSize);
+  const first = partIndex * partSize;
+  const hashes = /* @__PURE__ */ new Map();
+  for (let w = 1; w <= partSize; w++) {
+    const cursor = getLeafIndex(w);
+    hashes.set(cursor, hashLeaf(cursor + shift, leafAt(first + w)));
+    let c = cursor;
+    for (let h = 1; h < 64; h++) {
+      const parent = heightAt(c + 1n) === h + 1 ? c + 1n : c + (1n << B2(h));
+      const [l, r] = getChildren(parent);
+      if (!hashes.has(l) || !hashes.has(r)) break;
+      hashes.set(parent, hashBranch(parent + shift, hashes.get(l), hashes.get(r)));
+      c = parent;
+    }
+  }
+  return { partIndex, partSize, shift: shift.toString(), hashes };
+}
+function buildSlice({ from, to, partSize, leafAt, width, peaks }) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from)
+    throw new Error(`cache: bad slice range [${from}, ${to}]`);
+  const n2 = partCount(width, partSize);
+  if (to > width) throw new Error(`cache: to ${to} exceeds width ${width}`);
+  const firstPart = Math.floor((from - 1) / partSize);
+  const lastPart = Math.floor((to - 1) / partSize);
+  if (lastPart >= n2) throw new Error(`cache: range [${from}, ${to}] exceeds width ${width}`);
+  const parts = /* @__PURE__ */ new Map();
+  const summitByPart = /* @__PURE__ */ new Map();
+  for (let pi = firstPart; pi <= lastPart; pi++) {
+    const p = buildPart({ partIndex: pi, partSize, leafAt });
+    const top = partTop(partSize);
+    parts.set(pi, p);
+    summitByPart.set(pi, { summitHash: p.hashes.get(top), summitPos: (top + B2(p.shift)).toString() });
+  }
+  return { from, to, partSize, parts, summitByPart, width, peaks: peaks ?? null, leafAt: leafAt ?? null };
+}
+function summitSiblings(slice, partIndex) {
+  const partSize = slice.partSize;
+  const pos = slice.summitByPart.get(partIndex).summitPos;
+  if (!pos) throw new Error(`cache: no summit for part ${partIndex}`);
+  let cursor = B2(pos);
+  const firstOrdinal = partIndex * partSize + 1;
+  const peakIdx = getPeakIndexes(slice.width);
+  let summitIdx = -1, leavesBefore = 0;
+  for (let i = 0; i < peakIdx.length; i++) {
+    const h = heightAt(peakIdx[i]);
+    const spanLeaves = 1 << h - 1;
+    if (leavesBefore + spanLeaves >= firstOrdinal) {
+      summitIdx = i;
+      break;
+    }
+    leavesBefore += spanLeaves;
+  }
+  if (summitIdx < 0) throw new Error(`cache: no peak covers part ${partIndex}`);
+  const peakPos = peakIdx[summitIdx];
+  const peakHash = slice.peaks?.[summitIdx];
+  if (!peakHash) throw new Error(`cache: slice carries no peaks (cannot climb to the peak)`);
+  const peakH = Number(heightAt(peakPos));
+  const out = [];
+  let partH = Math.log2(partSize) + 1;
+  while (cursor !== B2(peakPos)) {
+    const h = partH;
+    const maybeLeft = cursor + (1n << B2(h));
+    const parent = Number(heightAt(maybeLeft)) === h + 1 ? maybeLeft : cursor + 1n;
+    const [l, r] = getChildren(parent);
+    const sib = cursor === l ? r : l;
+    const sibHash = nodeHashAt(slice, sib);
+    if (!sibHash) throw new Error(
+      `cache: sibling at position ${sib} (height ${h}) is not covered by the slice; widen the slice to include its part`
+    );
+    out.push(sibHash);
+    cursor = parent;
+    partH++;
+  }
+  return out;
+}
+function nodeHashAt(slice, p) {
+  for (const [pi, s] of slice.summitByPart) {
+    if (B2(s.summitPos) === p) return s.summitHash;
+  }
+  const h = Number(heightAt(p));
+  const partH = Math.log2(slice.partSize) + 1;
+  if (h <= partH) return null;
+  const [l, r] = getChildren(p);
+  const lh = nodeHashAt(slice, l);
+  const rh = nodeHashAt(slice, r);
+  if (!lh || !rh) return null;
+  return hashBranch(p, lh, rh);
+}
+function pathInSlice(slice, ordinal) {
+  if (ordinal < 1 || ordinal > slice.width)
+    throw new Error(`cache: ordinal ${ordinal} outside width ${slice.width}`);
+  const pi = Math.floor((ordinal - 1) / slice.partSize);
+  const part = slice.parts.get(pi);
+  if (!part) throw new Error(`cache: part ${pi} not in slice (slice covers ${slice.from}..${slice.to})`);
+  const local = ordinal - pi * slice.partSize;
+  const hashes = part.hashes;
+  const shift = B2(part.shift);
+  const top = partTop(slice.partSize);
+  let cursor = getLeafIndex(local);
+  const siblings = [];
+  while (cursor !== top) {
+    const h = heightAt(cursor);
+    const parent = heightAt(cursor + 1n) === h + 1 ? cursor + 1n : cursor + (1n << B2(h));
+    const [l, r] = getChildren(parent);
+    siblings.push(hashes.get(l === cursor ? r : l));
+    cursor = parent;
+  }
+  const leafDataHash = slice.leafAt ? slice.leafAt(ordinal) : hashes.get(getLeafIndex(local));
+  if (slice.peaks) siblings.push(...summitSiblings(slice, pi));
+  return {
+    leafOrdinal: ordinal,
+    partIndex: pi,
+    leafPosition: (getLeafIndex(local) + shift).toString(),
+    summitPosition: (top + shift).toString(),
+    leafDataHash,
+    siblings,
+    summitHash: hashes.get(top)
+  };
+}
+function verifySlicePath(slice, ordinal, storedPeak) {
+  const p = pathInSlice(slice, ordinal);
+  const up = climbUpFromLeaf(B2(ordinal), p.leafDataHash, p.siblings, storedPeak);
+  if (up.node.toLowerCase() !== String(storedPeak).toLowerCase())
+    throw new Error(`cache: slice path for ${ordinal} lands on ${up.node}, not stored peak ${storedPeak}`);
+  return p;
+}
+function rollSlice(slice, { from, to, leafAt, width, peaks }) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from)
+    throw new Error(`cache: bad roll range [${from}, ${to}]`);
+  const w = width ?? slice.width;
+  const firstPart = Math.floor((from - 1) / slice.partSize);
+  const lastPart = Math.floor((to - 1) / slice.partSize);
+  const parts = /* @__PURE__ */ new Map();
+  const summitByPart = /* @__PURE__ */ new Map();
+  const top = partTop(slice.partSize);
+  for (let pi = firstPart; pi <= lastPart; pi++) {
+    const kept = slice.parts.get(pi);
+    if (kept) {
+      parts.set(pi, kept);
+      summitByPart.set(pi, { summitHash: kept.hashes.get(top), summitPos: (top + B2(kept.shift)).toString() });
+    } else {
+      const p = buildPart({ partIndex: pi, partSize: slice.partSize, leafAt });
+      parts.set(pi, p);
+      summitByPart.set(pi, { summitHash: p.hashes.get(top), summitPos: (top + B2(p.shift)).toString() });
+    }
+  }
+  return { from, to, partSize: slice.partSize, parts, summitByPart, width: w, peaks: peaks ?? slice.peaks ?? null, leafAt: leafAt ?? slice.leafAt ?? null };
 }
 
 // src/bench.js
@@ -10013,6 +10207,7 @@ var progress = (done, total) => {
   bar.style.width = pct.toFixed(1) + "%";
   $("pct").textContent = pct.toFixed(0) + "%";
 };
+var recipe = (addr) => keccak256(AbiCoder.defaultAbiCoder().encode(["address"], [addr]));
 function stemXpub() {
   return HDNodeWallet.fromPhrase(MNEMONIC, void 0, LANE).neuter().extendedKey;
 }
@@ -10123,6 +10318,49 @@ async function signBench(g) {
   const avg = results.reduce((a, r) => a + r.total, 0) / results.length;
   log(`SIGN  avg ${avg.toFixed(0)} ms  (min ${Math.min(...results.map((r) => r.total)).toFixed(0)}, max ${Math.max(...results.map((r) => r.total)).toFixed(0)})`);
 }
+async function signBenchCached(g) {
+  const ORDINALS = [1, 2, 17, 1e3, g.w - 1];
+  const results = [];
+  const parent = HDNodeWallet.fromExtendedKey(g.xpub).deriveChild(0);
+  const leafAt = (ordinal) => recipe(parent.deriveChild(ordinal - 1).address);
+  const needParts = [...new Set(ORDINALS.map((o) => Math.floor((o - 1) / PART)))].sort((a, b2) => a - b2);
+  const tB0 = performance.now();
+  let slice = null;
+  let built = 0;
+  for (const pi of needParts) {
+    const from = pi * PART + 1, to = (pi + 1) * PART;
+    if (!slice) slice = buildSlice({ from, to, partSize: PART, leafAt, width: g.w, peaks: g.peaks });
+    else slice = rollSlice(slice, { from: Math.min(slice.from, from), to: Math.max(slice.to, to), leafAt });
+    built++;
+  }
+  const tB1 = performance.now();
+  log(`SIGN-CACHED  slice: ${built} part(s) built in ${(tB1 - tB0).toFixed(0)} ms (parts ${needParts.join(",")})`);
+  for (const ordinal of ORDINALS) {
+    const t0 = performance.now();
+    progress(0, 1);
+    const path = pathInSlice(slice, ordinal);
+    const tP = performance.now();
+    const stored = g.peaks[0];
+    verifySlicePath(slice, ordinal, stored);
+    const tV = performance.now();
+    const heightArg = 1e6;
+    const message = keccak256("0x68656c6c6f");
+    const digest = keccak256(AbiCoder.defaultAbiCoder().encode(
+      ["string", "uint64", "bytes32"],
+      ["SerialSigner", heightArg, message]
+    ));
+    const seed = HDNodeWallet.fromPhrase(MNEMONIC, void 0, LANE).deriveChild(0).deriveChild(ordinal - 1);
+    const sk = new SigningKey(seed.privateKey);
+    const sig = sk.sign(digest);
+    const t1 = performance.now();
+    progress(1, 1);
+    const total = t1 - t0;
+    results.push({ ordinal, path: tP - t0, seal: tV - tP, ecdsa: t1 - tV, total });
+    log(`  window ${ordinal}: path ${(tP - t0).toFixed(1)} ms  seal ${(tV - tP).toFixed(1)} ms  ECDSA ${(t1 - tV).toFixed(1)} ms  total ${total.toFixed(1)} ms`);
+  }
+  const avg = results.reduce((a, r) => a + r.total, 0) / results.length;
+  log(`SIGN-CACHED  avg ${avg.toFixed(1)} ms  (min ${Math.min(...results.map((r) => r.total)).toFixed(1)}, max ${Math.max(...results.map((r) => r.total)).toFixed(1)})  -- slice build ${(tB1 - tB0).toFixed(0)} ms once`);
+}
 function HashAt(sub, pos) {
   if (!sub.hashes) throw new Error("worker returned no hashes (proof mode)");
   const v = sub.hashes[pos.toString()];
@@ -10151,6 +10389,7 @@ $("run").addEventListener("click", async () => {
   try {
     const g = await genesis();
     await signBench(g);
+    await signBenchCached(g);
   } catch (e) {
     log("ERROR: " + (e?.message || e));
   }

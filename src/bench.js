@@ -10,6 +10,7 @@ import {
   buildChunk, mergeState, getSize, peakBagging,
   heightAt, getLeafIndex, getChildren,
 } from "mmr-js";
+import { buildSlice, pathInSlice, verifySlicePath, rollSlice, covers } from "mmr-js/cache";
 
 const MNEMONIC = "baby mass dust captain baby mass dust captain baby mass dust casino";
 const LANE = "m/44'/60'/23571113'/0";
@@ -165,6 +166,63 @@ async function signBench(g) {
 
 // the worker answers with the summit only; the path needs node hashes, so
 // the worker also returns the part's hashes map when asked to (proof mode).
+// ---- SIGN (cached): the slice cache path ----
+// The slice is built once for a window of ordinals (the parts it covers),
+// then a sign is: pathInSlice (Map lookups + climb), verifySlicePath (the
+// seal), digest, ECDSA. No leaf derivation on the sign path; the leafAt
+// provider is used only to build the slice.
+async function signBenchCached(g) {
+  const ORDINALS = [1, 2, 17, 1000, g.w - 1];
+  const results = [];
+  // leaf provder from the lane xpub (the same recipe genesis uses)
+  const parent = HDNodeWallet.fromExtendedKey(g.xpub).deriveChild(0);
+  const leafAt = (ordinal) => recipe(parent.deriveChild(ordinal - 1).address);
+  // build the slice for the parts the ordinals need — one at a time, the
+  // way a rolling window does (a month of windows = its parts; here the 5
+  // ordinals touch at most 5 parts).
+  const needParts = [...new Set(ORDINALS.map(o => Math.floor((o - 1) / PART)))].sort((a, b) => a - b);
+  const tB0 = performance.now();
+  let slice = null;
+  let built = 0;
+  for (const pi of needParts) {
+    const from = pi * PART + 1, to = (pi + 1) * PART;
+    if (!slice) slice = buildSlice({ from, to, partSize: PART, leafAt, width: g.w, peaks: g.peaks });
+    else slice = rollSlice(slice, { from: Math.min(slice.from, from), to: Math.max(slice.to, to), leafAt });
+    built++;
+  }
+  const tB1 = performance.now();
+  log(`SIGN-CACHED  slice: ${built} part(s) built in ${(tB1 - tB0).toFixed(0)} ms (parts ${needParts.join(",")})`);
+
+  for (const ordinal of ORDINALS) {
+    const t0 = performance.now();
+    progress(0, 1);
+    // path from the slice (no derivation, no hashing)
+    const path = pathInSlice(slice, ordinal);
+    const tP = performance.now();
+    // seal
+    const stored = g.peaks[0]; // width is a power of two -> one peak
+    verifySlicePath(slice, ordinal, stored);
+    const tV = performance.now();
+    // digest + ECDSA
+    const heightArg = 1000000;
+    const message = keccak256("0x68656c6c6f");
+    const digest = keccak256(AbiCoder.defaultAbiCoder().encode(
+      ["string", "uint64", "bytes32"], ["SerialSigner", heightArg, message]));
+    const seed = HDNodeWallet.fromPhrase(MNEMONIC, undefined, LANE).deriveChild(0).deriveChild(ordinal - 1);
+    const sk = new SigningKey(seed.privateKey);
+    const sig = sk.sign(digest);
+    const t1 = performance.now();
+    progress(1, 1);
+    const total = t1 - t0;
+    results.push({ ordinal, path: tP - t0, seal: tV - tP, ecdsa: t1 - tV, total });
+    log(`  window ${ordinal}: path ${(tP - t0).toFixed(1)} ms  ` +
+        `seal ${(tV - tP).toFixed(1)} ms  ECDSA ${(t1 - tV).toFixed(1)} ms  total ${total.toFixed(1)} ms`);
+  }
+  const avg = results.reduce((a, r) => a + r.total, 0) / results.length;
+  log(`SIGN-CACHED  avg ${avg.toFixed(1)} ms  (min ${Math.min(...results.map(r => r.total)).toFixed(1)}, ` +
+      `max ${Math.max(...results.map(r => r.total)).toFixed(1)})  -- slice build ${(tB1 - tB0).toFixed(0)} ms once`);
+}
+
 function HashAt(sub, pos) {
   if (!sub.hashes) throw new Error("worker returned no hashes (proof mode)");
   const v = sub.hashes[pos.toString()];
@@ -197,6 +255,7 @@ $("run").addEventListener("click", async () => {
   try {
     const g = await genesis();
     await signBench(g);
+    await signBenchCached(g);
   } catch (e) {
     log("ERROR: " + (e?.message || e));
   }
