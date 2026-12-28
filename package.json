@@ -1,0 +1,19 @@
+{
+  "name": "succession-phone-bench",
+  "version": "0.1.0",
+  "description": "Benchmark: Succession schedule genesis and serial signing speed, at four-year width, on a phone.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.18.0",
+    "mmr-js": "github:kayagoban/mmr-js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "license": "CC0-1.0"
+}
